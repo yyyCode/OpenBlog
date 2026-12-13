@@ -2,7 +2,7 @@
 
 本目录按**文档性质**分层，先看本页再进子目录，避免「现行设计 / 外部参考 / 流程产物」混读。
 
-> 最近整理：2026-11-23（补全 spec/plan 导航、核对 ROADMAP 状态）
+> 最近整理：2026-12-14（新增文章搜索现状说明）
 
 ## 目录约定
 
@@ -28,6 +28,7 @@
 | 文档 | 主题 |
 |---|---|
 | [api-gateway-security-ha.md](designs/api-gateway-security-ha.md) | 是否引入 API 网关的评估、选型与不依赖网关的加固清单 |
+| [article-search-status-and-enablement.md](designs/article-search-status-and-enablement.md) | 文章搜索现状（ES 默认关闭、MySQL 降级）、调用链与 ES 启用步骤 |
 | [load-testing-design.md](designs/load-testing-design.md) | 压测方案：接口上限、鉴权负担、瓶颈定位 |
 | [notification-mq-async.md](designs/notification-mq-async.md) | 通知服务化规划（本地消息表 + MQ + 延时重试，已实施并迁入 message 服务） |
 | [service-extraction-analysis.md](designs/service-extraction-analysis.md) | 各业务域拆分独立服务的评估与顺序 |
