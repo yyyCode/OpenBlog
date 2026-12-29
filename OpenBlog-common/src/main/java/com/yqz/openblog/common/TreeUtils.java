@@ -58,15 +58,33 @@ public final class TreeUtils {
     /**
      * 构建 parentId → children 映射。
      */
-    public static Map<Long, List<Long>> buildChildrenMap(List<Long> ids, Function<Long, Long> parentIdGetter) {
+    public static <T> Map<Long, List<Long>> buildChildrenMap(List<T> items,
+                                                             Function<T, Long> idGetter,
+                                                             Function<T, Long> parentIdGetter) {
         Map<Long, List<Long>> map = new HashMap<>();
-        for (Long id : ids) {
-            Long parentId = parentIdGetter.apply(id);
+        for (T item : items) {
+            Long parentId = parentIdGetter.apply(item);
             if (parentId != null) {
-                map.computeIfAbsent(parentId, k -> new ArrayList<>()).add(id);
+                map.computeIfAbsent(parentId, k -> new ArrayList<>()).add(idGetter.apply(item));
             }
         }
         return map;
+    }
+
+    /**
+     * 收集指定节点及其所有子孙节点 ID（一次建索引，O(n)）。
+     */
+    public static <T> Set<Long> collectSelfAndDescendants(Long rootId,
+                                                          List<T> items,
+                                                          Function<T, Long> idGetter,
+                                                          Function<T, Long> parentIdGetter) {
+        if (rootId == null) {
+            return Collections.emptySet();
+        }
+        Map<Long, List<Long>> childrenMap = buildChildrenMap(items, idGetter, parentIdGetter);
+        Set<Long> out = new LinkedHashSet<>();
+        collectDescendants(rootId, childrenMap, out);
+        return out;
     }
 
     /**

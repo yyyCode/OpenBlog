@@ -82,18 +82,9 @@ public class MediaFolderService {
     }
 
     public Set<Long> collectSelfAndDescendantIds(Long folderId) {
-        if (folderId == null) {
-            return Collections.emptySet();
-        }
-        List<MediaFolder> all = folderRepository.findAllByOrderBySortOrderAscIdAsc();
-        List<Long> ids = all.stream().map(MediaFolder::getId).toList();
-        Map<Long, List<Long>> childrenMap = TreeUtils.buildChildrenMap(ids, id -> {
-            MediaFolder f = all.stream().filter(mf -> mf.getId().equals(id)).findFirst().orElse(null);
-            return f != null ? f.getParentId() : null;
-        });
-        Set<Long> out = new LinkedHashSet<>();
-        TreeUtils.collectDescendants(folderId, childrenMap, out);
-        return out;
+        return TreeUtils.collectSelfAndDescendants(
+                folderId, folderRepository.findAllByOrderBySortOrderAscIdAsc(),
+                MediaFolder::getId, MediaFolder::getParentId);
     }
 
     private void apply(MediaFolder f, MediaFolderUpsertRequest req, Long excludeId) {

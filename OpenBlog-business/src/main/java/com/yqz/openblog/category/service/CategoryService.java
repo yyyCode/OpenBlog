@@ -142,18 +142,8 @@ public class CategoryService {
     }
 
     public Set<Long> collectSelfAndDescendantIds(Long categoryId) {
-        if (categoryId == null) {
-            return Collections.emptySet();
-        }
-        List<ArticleCategory> all = allCategories();
-        List<Long> ids = all.stream().map(ArticleCategory::getId).toList();
-        Map<Long, List<Long>> childrenMap = TreeUtils.buildChildrenMap(ids, id -> {
-            ArticleCategory cat = all.stream().filter(c -> c.getId().equals(id)).findFirst().orElse(null);
-            return cat != null ? cat.getParentId() : null;
-        });
-        Set<Long> out = new LinkedHashSet<>();
-        TreeUtils.collectDescendants(categoryId, childrenMap, out);
-        return out;
+        return TreeUtils.collectSelfAndDescendants(
+                categoryId, allCategories(), ArticleCategory::getId, ArticleCategory::getParentId);
     }
 
     private void apply(ArticleCategory c, CategoryUpsertRequest req, Long excludeId) {
