@@ -42,6 +42,47 @@ function withTimeout(promise, ms) {
   })
 }
 
+function unauthenticatedError() {
+  const err = new Error('未登录')
+  err.httpStatus = 401
+  return err
+}
+
+/** 登录失效统一处理：清本地凭证，控制台页面跳回登录并带 redirect。 */
+function sessionExpiredError() {
+  clearAuth()
+  if (typeof window !== 'undefined' && window.location.pathname.startsWith('/console')) {
+    const redirect = window.location.pathname + window.location.search
+    window.location.assign('/console/login?redirect=' + encodeURIComponent(redirect))
+  }
+  const err = new Error('登录已失效')
+  err.httpStatus = 401
+  return err
+}
+
+function parseJson(text) {
+  try {
+    return text ? JSON.parse(text) : null
+  } catch {
+    return null
+  }
+}
+
+function bizError(json, httpStatus) {
+  const err = new Error(json.message || '请求失败')
+  err.code = json.code
+  err.httpStatus = httpStatus
+  err.traceId = json.traceId
+  return err
+}
+
+function httpError(status, traceId) {
+  const err = new Error(`HTTP ${status}`)
+  err.httpStatus = status
+  err.traceId = traceId
+  return err
+}
+
 export async function request(path, options = {}) {
   const isFormData = options.body instanceof FormData
   const headers = {
@@ -55,9 +96,7 @@ export async function request(path, options = {}) {
   if (options.withAuth) {
     const token = getStoredAccessToken()
     if (!token) {
-      const err = new Error('未登录')
-      err.httpStatus = 401
-      throw err
+      throw unauthenticatedError()
     }
     headers.Authorization = `Bearer ${token}`
   }
@@ -67,40 +106,19 @@ export async function request(path, options = {}) {
     headers
   })
 
-  const text = await res.text()
-  let json = null
-  try {
-    json = text ? JSON.parse(text) : null
-  } catch {
-    // ignore
-  }
+  const json = parseJson(await res.text())
 
   if (res.status === 401 && options.withAuth) {
-    clearAuth()
-    if (typeof window !== 'undefined' && window.location.pathname.startsWith('/console')) {
-      const redirect = window.location.pathname + window.location.search
-      window.location.assign('/console/login?redirect=' + encodeURIComponent(redirect))
-    }
-    const err = new Error('登录已失效')
-    err.httpStatus = 401
-    throw err
+    throw sessionExpiredError()
   }
 
   // API 统一返回 ApiResponse，HTTP 层可能仍为 200
   if (json && typeof json.code === 'number' && json.code !== 0) {
-    const msg = json.message || '请求失败'
-    const err = new Error(msg)
-    err.code = json.code
-    err.httpStatus = res.status
-    err.traceId = json.traceId
-    throw err
+    throw bizError(json, res.status)
   }
 
   if (!res.ok) {
-    const err = new Error(`HTTP ${res.status}`)
-    err.httpStatus = res.status
-    err.traceId = json?.traceId
-    throw err
+    throw httpError(res.status, json?.traceId)
   }
 
   return json?.data ?? json
@@ -112,9 +130,7 @@ export async function request(path, options = {}) {
 export async function downloadWithAuth(path) {
   const token = getStoredAccessToken()
   if (!token) {
-    const err = new Error('未登录')
-    err.httpStatus = 401
-    throw err
+    throw unauthenticatedError()
   }
 
   const headers = { Authorization: `Bearer ${token}` }
@@ -126,38 +142,19 @@ export async function downloadWithAuth(path) {
   })
 
   if (res.status === 401) {
-    clearAuth()
-    if (typeof window !== 'undefined' && window.location.pathname.startsWith('/console')) {
-      const redirect = window.location.pathname + window.location.search
-      window.location.assign('/console/login?redirect=' + encodeURIComponent(redirect))
-    }
-    const err = new Error('登录已失效')
-    err.httpStatus = 401
-    throw err
+    throw sessionExpiredError()
   }
 
   const contentType = res.headers.get('Content-Type') || ''
   if (contentType.includes('application/json')) {
-    const text = await res.text()
-    let json = null
-    try {
-      json = text ? JSON.parse(text) : null
-    } catch {
-      // ignore
-    }
+    const json = parseJson(await res.text())
     if (json && typeof json.code === 'number' && json.code !== 0) {
-      const err = new Error(json.message || '请求失败')
-      err.code = json.code
-      err.httpStatus = res.status
-      err.traceId = json.traceId
-      throw err
+      throw bizError(json, res.status)
     }
   }
 
   if (!res.ok) {
-    const err = new Error(`HTTP ${res.status}`)
-    err.httpStatus = res.status
-    throw err
+    throw httpError(res.status)
   }
 
   const blob = await res.blob()

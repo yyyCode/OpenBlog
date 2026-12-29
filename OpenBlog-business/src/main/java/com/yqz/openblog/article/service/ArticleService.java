@@ -64,30 +64,14 @@ public class ArticleService {
     }
 
     public ArticleListItemResponse mapListItem(Article a) {
-        ArticleListItemResponse resp = new ArticleListItemResponse();
-        resp.setId(a.getId());
-        resp.setTitle(a.getTitle());
-        resp.setSummary(a.getSummary());
-        resp.setCoverMediaKey(a.getCoverMediaKey());
-        resp.setAuthorId(a.getAuthorId());
         User author = userMapper.selectById(a.getAuthorId());
-        resp.setAuthorNickname(author == null ? null : author.getUsername());
-        resp.setPublishedAt(a.getPublishedAt());
-        resp.setStatus(a.getStatus());
-        resp.setType(a.getType());
-        resp.setLikeCount(a.getLikeCount());
-        resp.setViewCount(a.getViewCount() == null ? 0L : a.getViewCount());
-        resp.setFavoriteCount(a.getFavoriteCount());
-        resp.setCommentCount(a.getCommentCount());
-        applyCategory(resp, a.getCategoryId());
-        return resp;
+        return toListItem(a, author, categoryService.resolveMeta(a.getCategoryId()));
     }
 
     /**
      * 批量映射文章列表 — 预加载作者和分类信息，避免 N+1 查询。
      * <p>
-     * 原 {@link #mapListItem(Article)} 每篇文章单独查作者和分类（N+1），
-     * 此方法改为：1 次批量查所有作者 + 按需查分类（同一分类只查一次）。
+     * 与 {@link #mapListItem(Article)} 共用 {@link #toListItem} 字段映射，防止两处字段漂移；
      * 单篇文章场景仍可使用 mapListItem。
      */
     public List<ArticleListItemResponse> mapListItems(List<Article> articles) {
@@ -106,30 +90,31 @@ public class ArticleService {
         // 按 categoryId 缓存 resolveMeta 结果（resolveMeta 内部查全表，复用即可）
         Map<Long, CategoryService.CategoryMeta> catCache = new HashMap<>();
 
-        return articles.stream().map(a -> {
-            ArticleListItemResponse resp = new ArticleListItemResponse();
-            resp.setId(a.getId());
-            resp.setTitle(a.getTitle());
-            resp.setSummary(a.getSummary());
-            resp.setCoverMediaKey(a.getCoverMediaKey());
-            resp.setAuthorId(a.getAuthorId());
-            User author = userMap.get(a.getAuthorId());
-            resp.setAuthorNickname(author != null ? author.getUsername() : null);
-            resp.setPublishedAt(a.getPublishedAt());
-            resp.setStatus(a.getStatus());
-            resp.setLikeCount(a.getLikeCount());
-            resp.setViewCount(a.getViewCount() == null ? 0L : a.getViewCount());
-            resp.setFavoriteCount(a.getFavoriteCount());
-            resp.setCommentCount(a.getCommentCount());
+        return articles.stream()
+                .map(a -> toListItem(a, userMap.get(a.getAuthorId()),
+                        catCache.computeIfAbsent(a.getCategoryId(), categoryService::resolveMeta)))
+                .collect(Collectors.toList());
+    }
 
-            CategoryService.CategoryMeta meta = catCache.computeIfAbsent(
-                    a.getCategoryId(), categoryService::resolveMeta);
-            resp.setCategoryId(meta.getCategoryId());
-            resp.setCategoryName(meta.getCategoryName());
-            resp.setCategoryPath(meta.getCategoryPath());
-
-            return resp;
-        }).collect(Collectors.toList());
+    private ArticleListItemResponse toListItem(Article a, User author, CategoryService.CategoryMeta meta) {
+        ArticleListItemResponse resp = new ArticleListItemResponse();
+        resp.setId(a.getId());
+        resp.setTitle(a.getTitle());
+        resp.setSummary(a.getSummary());
+        resp.setCoverMediaKey(a.getCoverMediaKey());
+        resp.setAuthorId(a.getAuthorId());
+        resp.setAuthorNickname(author == null ? null : author.getUsername());
+        resp.setPublishedAt(a.getPublishedAt());
+        resp.setStatus(a.getStatus());
+        resp.setType(a.getType());
+        resp.setLikeCount(a.getLikeCount());
+        resp.setViewCount(a.getViewCount() == null ? 0L : a.getViewCount());
+        resp.setFavoriteCount(a.getFavoriteCount());
+        resp.setCommentCount(a.getCommentCount());
+        resp.setCategoryId(meta.getCategoryId());
+        resp.setCategoryName(meta.getCategoryName());
+        resp.setCategoryPath(meta.getCategoryPath());
+        return resp;
     }
 
     public ArticleDetailResponse mapDetail(Article a) {
@@ -153,13 +138,6 @@ public class ArticleService {
         applyCategory(resp, a.getCategoryId());
         attachBody(resp, a.getId());
         return resp;
-    }
-
-    private void applyCategory(ArticleListItemResponse resp, Long categoryId) {
-        CategoryService.CategoryMeta meta = categoryService.resolveMeta(categoryId);
-        resp.setCategoryId(meta.getCategoryId());
-        resp.setCategoryName(meta.getCategoryName());
-        resp.setCategoryPath(meta.getCategoryPath());
     }
 
     private void applyCategory(ArticleDetailResponse resp, Long categoryId) {
