@@ -2,6 +2,7 @@
 
 > 更新日期：2026-08-29
 > 目的：评估在 OpenBlog 引入 API 网关（重点是 Spring Cloud Gateway）的背景、好处与利弊，并给出选型建议与不依赖网关的加固清单。
+> 后续：网关已按 `docs/superpowers/specs/2026-08-29-gateway-module-design.md` 落地为 `OpenBlog-gateway`，本文作为立项评估保留。
 
 ---
 
